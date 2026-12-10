@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Single-Lane Bridge</title>
+  <link rel="stylesheet" href="style.css?v=__VERSION__">
+</head>
+<body>
+  <main>
+    <section id="editor-pane">
+      <div class="pane-title">DefaultTrafficController.java</div>
+      <div id="editor"></div>
+    </section>
+    <section id="sim-pane">
+      <canvas id="road" width="960" height="320"></canvas>
+      <div class="buttons">
+        <button id="add-left" title="A red car enters from the left">Add Left</button>
+        <button id="add-right" title="A blue car enters from the right">Add Right</button>
+      </div>
+    </section>
+    <section id="bottom">
+      <div class="status-bar">
+        <span id="status">Preparing compiler…</span>
+        <span id="notice"></span>
+        <button id="reset">Reset</button>
+      </div>
+      <pre id="output"></pre>
+    </section>
+  </main>
+  <footer>Car icon: Font Awesome Free (CC BY 4.0) · Built with TeaVM</footer>
+  <script type="module" src="app.js?v=__VERSION__"></script>
+</body>
+</html>

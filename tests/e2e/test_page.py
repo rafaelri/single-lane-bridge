@@ -1,0 +1,172 @@
+"""The real page: editor, builds, simulation worker, output, storage."""
+import re
+import time
+
+import pytest
+
+TEMPLATE_HEADER = "implements TrafficController {"
+BUILT = re.compile("^✔ Built")
+
+
+def open_page(page, site_url):
+    page.goto(site_url + "/")
+    page.wait_for_function("window.__editor !== undefined", timeout=60_000)
+
+
+def status(page):
+    return page.inner_text("#status")
+
+
+def wait_status(page, pattern, timeout=60):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        s = status(page)
+        if re.search(pattern, s):
+            return s
+        time.sleep(0.2)
+    raise AssertionError(f"status never matched {pattern!r}; last: {status(page)!r}\noutput: {output(page)[:2000]}")
+
+
+def output(page):
+    return page.inner_text("#output")
+
+
+def template(page):
+    return page.evaluate("window.__template")
+
+
+def set_source(page, text):
+    page.evaluate("t => window.__editor.setText(t)", text)
+
+
+def rebuild(page, text, timeout=60_000):
+    """Sets the editor text and waits until the build for it has been applied."""
+    before = page.evaluate("window.__results || 0")
+    set_source(page, text)
+    page.wait_for_function(f"(window.__results || 0) > {before}", timeout=timeout)
+    return status(page)
+
+
+def with_member(page, member):
+    return template(page).replace(TEMPLATE_HEADER, TEMPLATE_HEADER + "\n    " + member + "\n")
+
+
+def wait_built(page):
+    page.wait_for_function("(window.__results || 0) > 0", timeout=60_000)
+    wait_status(page, "^✔ Built", 5)
+
+
+def test_template_builds_and_cars_drive(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    page.click("#add-left")
+    page.click("#add-right")
+    page.wait_for_function("(window.__lastFrame || '').includes(',R,') && window.__lastFrame.includes(',L,')",
+                           timeout=5_000)
+    assert page.errors == []
+
+
+def test_compile_error_keeps_previous(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    rebuild(page, with_member(page, "int x"))
+    wait_status(page, "^✘ Not built — previous version still running$", 5)
+    assert "Line " in output(page)
+
+
+@pytest.mark.parametrize("member, expected", [
+    # not in TeaVM's class library at all: javac rejects it, naming the class
+    ("java.util.concurrent.Semaphore s;", "Semaphore"),
+    # compiles, so the checker rejects it
+    ("java.util.ArrayList<Integer> list = new java.util.ArrayList<>();", "Not allowed: java.util.ArrayList"),
+    ("void q() { System.exit(0); }", "Not allowed: java.lang.System.exit"),
+])
+def test_forbidden_is_rejected(page, site_url, member, expected):
+    open_page(page, site_url)
+    wait_built(page)
+    assert rebuild(page, with_member(page, member)).startswith("✘ Not built")
+    assert expected in output(page)
+
+
+def test_reload_restores_code(page, site_url):
+    open_page(page, site_url)
+    src = with_member(page, "int restoredMarker = 42;")
+    set_source(page, src)
+    time.sleep(2.5)
+    page.reload()
+    page.wait_for_function("window.__editor !== undefined", timeout=60_000)
+    assert page.evaluate("window.__editor.getText()") == src
+
+
+def test_busy_loop_does_not_freeze_editor(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    rebuild(page, with_member(page, "public DefaultTrafficController() { while (true) { } }"))
+    wait_status(page, "^Simulation not responding — busy loop or deadlock\\?$", 15)
+    start = time.time()
+    page.evaluate("window.__editor.setText(window.__template)")
+    assert time.time() - start < 1.0
+
+
+def test_only_latest_edit_is_applied(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    for marker in ("FIRST", "SECOND", "THIRD"):
+        set_source(page, with_member(
+            page, f'public DefaultTrafficController() {{ System.out.println("marker {marker}"); }}'))
+        time.sleep(0.3)
+    wait_built(page)
+    page.wait_for_function("document.querySelector('#output').innerText.includes('marker')", timeout=10_000)
+    time.sleep(1)
+    assert "marker THIRD" in output(page)
+    assert "marker FIRST" not in output(page) and "marker SECOND" not in output(page)
+
+
+def test_println_flood_is_capped(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    src = with_member(page, "public void enterLeft() { while (true) System.out.println(\"flood flood flood\"); }")
+    src = src.replace("    public void enterLeft() throws InterruptedException {\n    }\n", "")
+    assert rebuild(page, src).startswith("✔ Built"), output(page)
+    page.click("#add-left")
+    page.wait_for_function("document.querySelector('#output').innerText.includes('flood')", timeout=15_000)
+    time.sleep(4)
+    assert len(output(page)) <= 100_000
+    start = time.time()
+    assert page.evaluate("1 + 1") == 2
+    assert time.time() - start < 1.0
+
+
+def test_storage_blocked(context, site_url):
+    context.add_init_script("""Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('blocked', 'SecurityError'); } });""")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    open_page(page, site_url)
+    assert page.inner_text("#notice") == "Your browser is blocking storage — your work will not be saved"
+    assert page.evaluate("window.__editor.getText()") == page.evaluate("window.__template")
+    wait_built(page)
+    assert errors == []
+
+
+def test_non_ascii_output(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    rebuild(page, with_member(page,
+        'public DefaultTrafficController() { System.out.println("ponte ocupada — ação"); }'))
+    page.wait_for_function("document.querySelector('#output').innerText.includes('ponte')", timeout=30_000)
+    assert "ponte ocupada — ação" in output(page)
+
+
+def test_resources_are_versioned(context, site_url):
+    urls = []
+    context.on("request", lambda r: urls.append(r.url))
+    page = context.new_page()
+    open_page(page, site_url)
+    wait_built(page)
+    ours = [u for u in urls if u.startswith(site_url) and re.search(
+        r"(sim\.jar|checker\.js|/teavm/|-worker\.js|DefaultTrafficController\.java|app\.js)", u)]
+    assert ours, urls
+    unversioned = [u for u in ours if "?v=" not in u]
+    assert unversioned == []

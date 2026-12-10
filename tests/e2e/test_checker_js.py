@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _check_in_browser(page, site_url, name, path):
-    page.goto(site_url + "/spike.html")  # any same-origin page
+    page.goto(site_url + "/")  # any same-origin page
     data = list(path.read_bytes())
     return page.evaluate("""async ([name, data]) => {
         const { check } = await import('/checker.js');
