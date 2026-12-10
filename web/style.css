@@ -28,3 +28,4 @@ button:hover { background: #4a505e; }
 #notice { color: #f0a640; }
 #output { flex: 1; margin: 0; padding: 8px 10px; overflow: auto; font: 13px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
 footer { padding: 4px 10px; font-size: 12px; color: #8a8f98; text-align: right; }
+footer a { color: inherit; }

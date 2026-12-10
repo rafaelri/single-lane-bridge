@@ -4,7 +4,7 @@ import static bridge.sim.Road.*;
 
 import bridge.TrafficController;
 
-/** One car. x is its left edge. Runs on its own thread; all controller calls happen here. */
+/** One car. x is its left edge. "On the bridge" means the whole single-lane stretch, ramps included. Runs on its own thread; all controller calls happen here. */
 public class Car implements Runnable {
 
     private final int id;
@@ -29,21 +29,21 @@ public class Car implements Runnable {
             x += direction == Direction.RIGHT ? STEP : -STEP;
         }
         if (direction == Direction.RIGHT) {
-            if (!entered && x + CAR_LENGTH >= BRIDGE_START) {
+            if (!entered && x + CAR_LENGTH >= SINGLE_LANE_START - STOP_MARGIN) {
                 controller.enterLeft();
                 entered = true;
             }
-            if (entered && !left && x >= BRIDGE_END) {
+            if (entered && !left && x >= SINGLE_LANE_END) {
                 controller.leaveRight();
                 left = true;
             }
             return x < WIDTH;
         } else {
-            if (!entered && x <= BRIDGE_END) {
+            if (!entered && x <= SINGLE_LANE_END + STOP_MARGIN) {
                 controller.enterRight();
                 entered = true;
             }
-            if (entered && !left && x + CAR_LENGTH <= BRIDGE_START) {
+            if (entered && !left && x + CAR_LENGTH <= SINGLE_LANE_START) {
                 controller.leaveLeft();
                 left = true;
             }

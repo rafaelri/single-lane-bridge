@@ -14,6 +14,7 @@ const STATUS = {
   failedNothing: "✘ Not built — no controller running yet",
   collision: "Collision: cars from both sides on the bridge",
   stalled: "Simulation not responding — busy loop or deadlock?",
+  crashed: (why) => `✘ Simulation crashed — ${why}`,
 };
 const STORAGE_BLOCKED = "Your browser is blocking storage — your work will not be saved";
 
@@ -65,8 +66,10 @@ let lastFrame = "";
 let lastFrameAt = 0;
 let simWorker = null;
 let simEverRan = false;
+let simCrash = null; // why the running simulation died, or null
 
 function currentStatus() {
+  if (simCrash && buildStatus.startsWith("✔")) return STATUS.crashed(simCrash); // a newer build status wins
   if (simWorker && performance.now() - lastFrameAt > WATCHDOG_MS) return STATUS.stalled;
   if (/,1(;|$)/.test(lastFrame)) return STATUS.collision;
   return buildStatus;
@@ -166,6 +169,7 @@ function startSimulation(wasm) {
   clearOutput();
   lastFrame = "";
   window.__lastFrame = "";
+  simCrash = null;
   lastFrameAt = performance.now();
   const worker = new Worker(versioned("sim-worker.js"), { type: "module" });
   worker.onmessage = (e) => {
@@ -178,12 +182,24 @@ function startSimulation(wasm) {
     } else if (m.type === "output") {
       appendOutput(m.text);
     } else if (m.type === "crashed") {
-      appendOutput(`Program stopped: ${m.message}\n`);
+      reportCrash(m.message);
     }
+  };
+  // Anything the worker itself could not catch (it normally reports "crashed" first).
+  worker.onerror = (ev) => {
+    ev.preventDefault();
+    if (worker === simWorker) reportCrash(ev.message || "unknown error");
   };
   simWorker = worker;
   simEverRan = true;
   worker.postMessage({ type: "start", wasm, version: V }, [wasm.buffer]);
+}
+
+function reportCrash(message) {
+  if (simCrash) return; // report the first failure only
+  const why = String(message).split("\n")[0].replace(/^Uncaught /, "").slice(0, 120) || "unknown error";
+  simCrash = why;
+  appendOutput(`Program stopped: ${why}\n`);
 }
 
 // ---------- builder worker ----------
@@ -202,7 +218,7 @@ builder.onmessage = (e) => {
       startSimulation(m.wasm);
       buildStatus = STATUS.built(new Date().toTimeString().slice(0, 8));
     } else {
-      buildStatus = simEverRan ? STATUS.failedRunning : STATUS.failedNothing;
+      buildStatus = simEverRan && !simCrash ? STATUS.failedRunning : STATUS.failedNothing;
       clearOutput();
       appendOutput(m.messages + "\n");
     }
@@ -229,12 +245,11 @@ function setText(text) {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
 }
 function onEdit() {
+  save(getText()); // every change, so a reload right after typing loses nothing
   clearTimeout(debounce);
-  debounce = setTimeout(() => {
-    save(getText());
-    requestBuild();
-  }, DEBOUNCE_MS);
+  debounce = setTimeout(requestBuild, DEBOUNCE_MS);
 }
+addEventListener("pagehide", () => { if (view) save(getText()); });
 
 async function start() {
   requestAnimationFrame(animate);

@@ -28,8 +28,8 @@ class WorldTest {
 
     @Test
     void snapshotFlagsCrashWhenBothDirectionsOnBridge() throws Exception {
-        Car r = new Car(1, Direction.RIGHT, BRIDGE_START - CAR_LENGTH - 2, rec, world);
-        Car l = new Car(2, Direction.LEFT, BRIDGE_END + 2, rec, world);
+        Car r = new Car(1, Direction.RIGHT, SINGLE_LANE_START - STOP_MARGIN - CAR_LENGTH - 2, rec, world);
+        Car l = new Car(2, Direction.LEFT, SINGLE_LANE_END + STOP_MARGIN + 2, rec, world);
         world.add(r);
         world.add(l);
         driveOntoBridge(r);
@@ -41,7 +41,7 @@ class WorldTest {
 
     @Test
     void noCrashWithOneDirection() throws Exception {
-        Car r = new Car(1, Direction.RIGHT, BRIDGE_START - CAR_LENGTH - 2, rec, world);
+        Car r = new Car(1, Direction.RIGHT, SINGLE_LANE_START - STOP_MARGIN - CAR_LENGTH - 2, rec, world);
         world.add(r);
         driveOntoBridge(r);
         assertFalse(world.snapshot().get(0).crashed());

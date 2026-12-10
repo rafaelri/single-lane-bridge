@@ -65,6 +65,9 @@ It needs JDK 22+ (25 works). The prebuilt files on teavm.org are older and can't
 ## Credits and licences
 
 - TeaVM and teavm-javac by Alexey Andreev: Apache-2.0.
-- OpenJDK javac (inside `compiler.wasm`): GPLv2 with the Classpath Exception.
+- OpenJDK javac (inside `compiler.wasm`): GPLv2 with the Classpath Exception; jdk25u revision and
+  source links in `vendor/teavm-javac/SOURCE.md`, licence texts in `vendor/teavm-javac/openjdk/`.
 - CodeMirror: MIT, loaded from esm.sh.
 - Car icon: Font Awesome Free 6. Icons CC BY 4.0, font SIL OFL 1.1.
+
+The deployed site carries these licence texts under `licenses/`, linked from the page footer.

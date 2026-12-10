@@ -19,9 +19,30 @@ class CarTest {
         assertTrue(done.getAsBoolean(), "condition never reached");
     }
 
+    /** x of a RIGHT car whose front is 2 px before its stopping point. */
+    private static final double RIGHT_BEFORE_STOP = SINGLE_LANE_START - STOP_MARGIN - CAR_LENGTH - 2;
+    /** x of a LEFT car whose front is 2 px before its stopping point. */
+    private static final double LEFT_BEFORE_STOP = SINGLE_LANE_END + STOP_MARGIN + 2;
+
+    @Test
+    void stoppingPointIsBeforeTheLanesMerge() {
+        assertTrue(SINGLE_LANE_START - STOP_MARGIN < BRIDGE_START - RAMP);
+        assertTrue(SINGLE_LANE_END + STOP_MARGIN > BRIDGE_END + RAMP);
+    }
+
+    @Test
+    void carWaitingAtTheStopIsStillInItsOwnLane() throws Exception {
+        Car r = new Car(1, Direction.RIGHT, RIGHT_BEFORE_STOP, rec, world);
+        r.step();
+        assertEquals(LANE_Y_RIGHT, Road.y(r.x() + CAR_LENGTH / 2.0, Direction.RIGHT));
+        Car l = new Car(2, Direction.LEFT, LEFT_BEFORE_STOP, rec, world);
+        l.step();
+        assertEquals(LANE_Y_LEFT, Road.y(l.x() + CAR_LENGTH / 2.0, Direction.LEFT));
+    }
+
     @Test
     void rightCarEntersOnceWhenFrontReachesBridge() throws Exception {
-        Car c = new Car(1, Direction.RIGHT, BRIDGE_START - CAR_LENGTH - 2, rec, world);
+        Car c = new Car(1, Direction.RIGHT, RIGHT_BEFORE_STOP, rec, world);
         c.step();
         assertEquals(List.of("enterLeft"), rec.calls);
         for (int i = 0; i < 5; i++) c.step();
@@ -31,8 +52,8 @@ class CarTest {
 
     @Test
     void rightCarLeavesOnceWhenRearClears() throws Exception {
-        Car c = new Car(1, Direction.RIGHT, BRIDGE_START - CAR_LENGTH - 2, rec, world);
-        stepUntil(c, () -> c.x() >= BRIDGE_END);
+        Car c = new Car(1, Direction.RIGHT, RIGHT_BEFORE_STOP, rec, world);
+        stepUntil(c, () -> c.x() >= SINGLE_LANE_END);
         for (int i = 0; i < 5; i++) c.step();
         assertEquals(List.of("enterLeft", "leaveRight"), rec.calls);
         assertFalse(c.onBridge());
@@ -40,10 +61,10 @@ class CarTest {
 
     @Test
     void leftCarMirrors() throws Exception {
-        Car c = new Car(1, Direction.LEFT, BRIDGE_END + 2, rec, world);
+        Car c = new Car(1, Direction.LEFT, LEFT_BEFORE_STOP, rec, world);
         c.step();
         assertEquals(List.of("enterRight"), rec.calls);
-        stepUntil(c, () -> c.x() + CAR_LENGTH <= BRIDGE_START);
+        stepUntil(c, () -> c.x() + CAR_LENGTH <= SINGLE_LANE_START);
         c.step();
         assertEquals(List.of("enterRight", "leaveLeft"), rec.calls);
     }
@@ -64,7 +85,7 @@ class CarTest {
             @Override public void enterLeft() { throw new IllegalStateException("boom"); }
         };
         World w = new World(boom);
-        Car c = new Car(7, Direction.RIGHT, BRIDGE_START - CAR_LENGTH - 2, boom, w);
+        Car c = new Car(7, Direction.RIGHT, RIGHT_BEFORE_STOP, boom, w);
         w.add(c);
         PrintStream oldErr = System.err;
         ByteArrayOutputStream err = new ByteArrayOutputStream();

@@ -74,6 +74,9 @@ public final class Checker {
         private boolean[] referencedByHandle;
         private final List<Integer> descriptors = new ArrayList<>();
         private int thisClass;
+        private int accessFlags;
+        private final List<String> interfaceNames = new ArrayList<>();
+        private boolean hasPublicNoArgConstructor;
 
         Parsed(byte[] bytes) {
             this.b = bytes;
@@ -110,16 +113,22 @@ public final class Checker {
                 if (tag[i] == 12) descriptors.add(refB[i]);
                 if (tag[i] == 16) descriptors.add(refA[i]);
             }
-            pos += 2; // access
+            accessFlags = u2();
             thisClass = u2();
             pos += 2; // super
             int interfaces = u2();
-            pos += 2 * interfaces;
+            for (int k = 0; k < interfaces; k++) interfaceNames.add(className(u2()));
             for (int pass = 0; pass < 2; pass++) { // fields, methods
                 int members = u2();
                 for (int m = 0; m < members; m++) {
-                    pos += 4; // access, name
-                    descriptors.add(u2());
+                    int access = u2();
+                    String name = utf8[u2()];
+                    int descriptor = u2();
+                    descriptors.add(descriptor);
+                    if (pass == 1 && (access & 0x0001) != 0 && "<init>".equals(name)
+                            && "()V".equals(utf8[descriptor])) {
+                        hasPublicNoArgConstructor = true;
+                    }
                     readAttributes();
                 }
             }
@@ -162,6 +171,20 @@ public final class Checker {
             return utf8[refA[classIndex]];
         }
 
+        /** The student class is instantiated with "new DefaultTrafficController()" and used as a TrafficController. */
+        private void addStructureProblems(Set<String> problems) {
+            if ((accessFlags & 0x0600) != 0) { // ABSTRACT or INTERFACE
+                problems.add("DefaultTrafficController must not be abstract");
+                return;
+            }
+            if (!interfaceNames.contains("bridge/TrafficController")) {
+                problems.add("DefaultTrafficController must implement TrafficController");
+            }
+            if (!hasPublicNoArgConstructor) {
+                problems.add("DefaultTrafficController needs a public constructor with no arguments");
+            }
+        }
+
         List<String> problems() {
             Set<String> problems = new TreeSet<>();
             String self = className(thisClass);
@@ -169,6 +192,7 @@ public final class Checker {
                 problems.add("Only nested classes are allowed: " + dotted(self));
                 return new ArrayList<>(problems);
             }
+            if (self.equals(OWN)) addStructureProblems(problems);
             Set<String> classes = new HashSet<>();
             for (int i = 1; i < tag.length; i++) {
                 if (tag[i] == 7) addClassName(utf8[refA[i]], classes);

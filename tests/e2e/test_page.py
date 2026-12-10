@@ -170,3 +170,51 @@ def test_resources_are_versioned(context, site_url):
     assert ours, urls
     unversioned = [u for u in ours if "?v=" not in u]
     assert unversioned == []
+
+
+def test_crash_in_car_thread_is_reported(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    src = template(page).replace(
+        "public void enterLeft() throws InterruptedException {\n",
+        "public void enterLeft() throws InterruptedException {\n        enterLeft();\n", 1)
+    assert "enterLeft();" in src
+    assert rebuild(page, src).startswith("✔ Built")
+    page.click("#add-left")
+    wait_status(page, "^✘ Simulation crashed", 30)
+    assert "Program stopped" in output(page)
+
+
+def test_constructor_with_arguments_is_rejected(page, site_url):
+    open_page(page, site_url)
+    wait_built(page)
+    assert rebuild(page, with_member(page, "public DefaultTrafficController(int x) {}")).startswith("✘ Not built")
+    assert "needs a public constructor with no arguments" in output(page)
+
+
+def test_edit_survives_immediate_reload(page, site_url):
+    open_page(page, site_url)
+    src = with_member(page, "int quickMarker = 7;")
+    set_source(page, src)
+    page.reload()
+    page.wait_for_function("window.__editor !== undefined", timeout=60_000)
+    assert page.evaluate("window.__editor.getText()") == src
+
+
+@pytest.mark.parametrize("name, needle", [
+    ("TeaVM-Apache-2.0.txt", "Apache License"),
+    ("OpenJDK-LICENSE.txt", "GNU General Public License"),
+    ("OpenJDK-ASSEMBLY_EXCEPTION.txt", "OPENJDK ASSEMBLY EXCEPTION"),
+    ("FontAwesome-LICENSE.txt", "Font Awesome"),
+])
+def test_licenses_are_served(page, site_url, name, needle):
+    response = page.request.get(f"{site_url}/licenses/{name}")
+    assert response.status == 200
+    assert needle in response.text()
+
+
+def test_footer_links_licenses(page, site_url):
+    open_page(page, site_url)
+    page.click("footer a[href='licenses/']")
+    page.wait_for_load_state()
+    assert "OpenJDK-LICENSE.txt" in page.content()

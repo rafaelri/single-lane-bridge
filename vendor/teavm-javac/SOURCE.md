@@ -11,3 +11,11 @@ In-browser Java compiler: OpenJDK javac (jdk25u) + TeaVM 0.17.0, compiled to Web
   resolve Object.wait()/notify()/notifyAll().
 - Licence: Apache-2.0. The teavm-javac repository has no LICENSE file, but its sources carry
   Apache-2.0 headers; LICENSE here is TeaVM's Apache-2.0 text.
+- compiler.wasm also contains OpenJDK javac from jdk25u revision
+  6c48f4ed707bf0b15f9b6098de30db8aae6fa40f (teavm-javac's `jdk.revision` in gradle.properties),
+  licensed GPLv2 with the Classpath Exception. Corresponding source:
+  https://github.com/openjdk/jdk25u/tree/6c48f4ed707bf0b15f9b6098de30db8aae6fa40f
+  (archive: https://github.com/openjdk/jdk25u/archive/6c48f4ed707bf0b15f9b6098de30db8aae6fa40f.zip),
+  plus teavm-javac at https://github.com/konsoletyper/teavm-javac/tree/b89345ad.
+  openjdk/LICENSE, openjdk/ASSEMBLY_EXCEPTION and openjdk/ADDITIONAL_LICENSE_INFO are copied
+  unchanged from that archive.

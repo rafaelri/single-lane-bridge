@@ -83,4 +83,45 @@ class CheckerTest {
         assertTrue(Checker.checkAll(Javac.compile(Javac.templateWith(member)))
                 .contains("Not allowed: java.lang.invoke.StringConcatFactory.makeConcat"));
     }
+
+    private static final String NO_OPS = String.join("\n",
+        "    public void enterLeft() {}", "    public void leaveRight() {}",
+        "    public void enterRight() {}", "    public void leaveLeft() {}");
+
+    private static List<String> problemsFor(String header, String body) {
+        return Checker.checkAll(Javac.compile("package bridge;\n" + header + " {\n" + NO_OPS + "\n" + body + "\n}"));
+    }
+
+    @Test
+    void classMustImplementTrafficController() {
+        assertEquals(List.of("DefaultTrafficController must implement TrafficController"),
+            problemsFor("public class DefaultTrafficController", ""));
+    }
+
+    @Test
+    void constructorWithArgumentsOnlyIsRejected() {
+        assertEquals(List.of("DefaultTrafficController needs a public constructor with no arguments"),
+            problemsFor("public class DefaultTrafficController implements TrafficController",
+                "    public DefaultTrafficController(int x) {}"));
+    }
+
+    @Test
+    void privateConstructorIsRejected() {
+        assertEquals(List.of("DefaultTrafficController needs a public constructor with no arguments"),
+            problemsFor("public class DefaultTrafficController implements TrafficController",
+                "    private DefaultTrafficController() {}"));
+    }
+
+    @Test
+    void abstractClassIsRejected() {
+        assertEquals(List.of("DefaultTrafficController must not be abstract"),
+            problemsFor("public abstract class DefaultTrafficController implements TrafficController", ""));
+    }
+
+    @Test
+    void nestedClassWithoutNoArgConstructorIsFine() {
+        assertEquals(List.of(),
+            problemsFor("public class DefaultTrafficController implements TrafficController",
+                "    static class Pair { Pair(int a) {} }"));
+    }
 }
