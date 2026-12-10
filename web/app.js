@@ -251,6 +251,19 @@ function onEdit() {
 }
 addEventListener("pagehide", () => { if (view) save(getText()); });
 
+// ---------- no copy/paste (a deterrent; devtools can still get around it) ----------
+const NO_CLIPBOARD = "Copy and paste are disabled in the editor.";
+let noticeTimer;
+function blockClipboard(event) {
+  event.preventDefault();
+  if (storageOk) {
+    $("notice").textContent = NO_CLIPBOARD;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { if (storageOk) $("notice").textContent = ""; }, 3000);
+  }
+  return true;
+}
+
 async function start() {
   requestAnimationFrame(animate);
   const [{ EditorView, basicSetup }, { java }, template] = await Promise.all([
@@ -262,7 +275,12 @@ async function start() {
   const saved = loadSaved();
   view = new EditorView({
     doc: saved ?? template,
-    extensions: [basicSetup, java(), EditorView.updateListener.of((u) => { if (u.docChanged) onEdit(); })],
+    extensions: [basicSetup, java(),
+      EditorView.domEventHandlers({
+        copy: blockClipboard, cut: blockClipboard, paste: blockClipboard,
+        drop: blockClipboard, dragstart: blockClipboard,
+      }),
+      EditorView.updateListener.of((u) => { if (u.docChanged) onEdit(); })],
     parent: $("editor"),
   });
   $("add-left").onclick = () => simWorker && simWorker.postMessage({ type: "add", dir: "R" });

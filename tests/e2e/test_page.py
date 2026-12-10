@@ -218,3 +218,42 @@ def test_footer_links_licenses(page, site_url):
     page.click("footer a[href='licenses/']")
     page.wait_for_load_state()
     assert "OpenJDK-LICENSE.txt" in page.content()
+
+
+CLIPBOARD_JS = """([type, text]) => {
+  const target = document.querySelector('#editor .cm-content');
+  const data = new DataTransfer();
+  if (text) data.setData('text/plain', text);
+  const ev = type === 'drop'
+    ? new DragEvent('drop', {dataTransfer: data, bubbles: true, cancelable: true})
+    : new ClipboardEvent(type, {clipboardData: data, bubbles: true, cancelable: true});
+  target.focus();
+  if (type === 'copy' || type === 'cut') {
+    const r = document.createRange();
+    r.selectNodeContents(target);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }
+  target.dispatchEvent(ev);
+  return {prevented: ev.defaultPrevented, copied: data.getData('text/plain')};
+}"""
+
+
+@pytest.mark.parametrize("kind", ["paste", "drop"])
+def test_pasting_into_the_editor_is_blocked(page, site_url, kind):
+    open_page(page, site_url)
+    before = page.evaluate("window.__editor.getText()")
+    result = page.evaluate(CLIPBOARD_JS, [kind, "class Pasted {}"])
+    assert result["prevented"]
+    assert page.evaluate("window.__editor.getText()") == before
+    assert "Copy and paste are disabled" in page.inner_text("#notice")
+
+
+@pytest.mark.parametrize("kind", ["copy", "cut"])
+def test_copying_from_the_editor_is_blocked(page, site_url, kind):
+    open_page(page, site_url)
+    before = page.evaluate("window.__editor.getText()")
+    result = page.evaluate(CLIPBOARD_JS, [kind, ""])
+    assert result["prevented"]
+    assert result["copied"] == ""
+    assert page.evaluate("window.__editor.getText()") == before
