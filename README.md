@@ -1,46 +1,47 @@
 # Single-Lane Bridge
 
-A browser exercise in Java monitors. Students write one class, `bridge.DefaultTrafficController`,
-using only basic Java plus `synchronized`, `wait()` and `notify()`/`notifyAll()`, and watch it
-control red and blue cars sharing a one-lane bridge.
+Um exercício de monitores Java no navegador. Os alunos escrevem uma única classe,
+`bridge.DefaultTrafficController`, usando apenas Java básico mais `synchronized`, `wait()` e
+`notify()`/`notifyAll()`, e a veem controlar carros vermelhos e azuis que dividem uma ponte de
+uma só faixa.
 
-Everything runs in the browser, with no server:
+Tudo roda no navegador, sem servidor:
 
-- The editor (CodeMirror 6) saves the student's code in `localStorage`, and rebuilds it about
-  1.5 s after typing stops.
-- A **builder worker** compiles the code with javac and TeaVM running in the browser
-  ([teavm-javac](https://github.com/konsoletyper/teavm-javac)). It checks every compiled class
-  against an allowlist (`checker/`), then has TeaVM turn the simulation plus the student's class
-  into a WebAssembly program.
-- A **simulation worker** runs that program. Each car is a Java thread calling the controller.
-  The page paints the frames it sends on a canvas.
-- Forbidden code is rejected with a message naming it, for example
-  `Not allowed: java.lang.System.exit`. This covers `java.util.concurrent`, collections,
-  reflection, lambdas, creating threads, and most of `Thread` and `System`.
-- A deadlocked or busy-looping student program only stalls its own worker. The editor stays
-  responsive, and the next build replaces the worker.
+- O editor (CodeMirror 6) salva o código do aluno no `localStorage` e refaz o build cerca de
+  1,5 s depois que a digitação para.
+- Um **builder worker** compila o código com javac e TeaVM rodando no navegador
+  ([teavm-javac](https://github.com/konsoletyper/teavm-javac)). Ele confere cada classe compilada
+  contra uma allowlist (`checker/`) e depois faz o TeaVM transformar a simulação mais a classe do
+  aluno em um programa WebAssembly.
+- Um **worker de simulação** executa esse programa. Cada carro é uma thread Java que chama o
+  controlador. A página desenha num canvas os frames que ele envia.
+- Código proibido é rejeitado com uma mensagem que o identifica, por exemplo
+  `Not allowed: java.lang.System.exit`. Isso inclui `java.util.concurrent`, coleções,
+  reflection, lambdas, criação de threads e a maior parte de `Thread` e `System`.
+- Um programa do aluno em deadlock ou em busy loop trava apenas o próprio worker. O editor
+  continua respondendo, e o próximo build substitui o worker.
 
-## Layout
+## Estrutura
 
-| Path | What |
+| Caminho | O que é |
 |---|---|
-| `sim/` | Simulation (road, cars, world) and the `TrafficController` interface. Packaged as `sim.jar` for the in-browser compiler. |
-| `checker/` | Bytecode allowlist checker, tested on the JVM and built by TeaVM into `checker.js`. |
-| `web/` | The page, both workers, and the student template `DefaultTrafficController.java`. |
-| `vendor/teavm-javac/` | The in-browser compiler, built from source (see its `SOURCE.md`). |
-| `vendor/fontawesome/` | Font Awesome Free solid font, which supplies the car icon. |
-| `tests/e2e/` | Browser tests (Playwright, headless Chromium). |
+| `sim/` | Simulação (estrada, carros, mundo) e a interface `TrafficController`. Empacotada como `sim.jar` para o compilador no navegador. |
+| `checker/` | Checker de bytecode por allowlist, testado na JVM e compilado pelo TeaVM em `checker.js`. |
+| `web/` | A página, os dois workers e o template do aluno `DefaultTrafficController.java`. |
+| `vendor/teavm-javac/` | O compilador no navegador, compilado a partir do código-fonte (veja o `SOURCE.md` dele). |
+| `vendor/fontawesome/` | Fonte solid do Font Awesome Free, que fornece o ícone do carro. |
+| `tests/e2e/` | Testes no navegador (Playwright, Chromium headless). |
 
-## Build and run locally
+## Build e execução local
 
-Needs JDK 17 and Maven.
+Requer JDK 17 e Maven.
 
 ```bash
 scripts/build-site.sh     # mvn package + assemble _site/
 scripts/serve.sh          # http://localhost:8000/
 ```
 
-## Tests
+## Testes
 
 ```bash
 mvn test                                   # simulation + checker (JVM)
@@ -50,24 +51,25 @@ pytest tests/e2e                           # builds the site, then drives it in 
 
 ## Deploy (GitHub Pages)
 
-1. Create a GitHub repository and push `main`.
-2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+1. Crie um repositório no GitHub e faça push da `main`.
+2. Em **Settings → Pages**, defina **Source** como **GitHub Actions**.
 
-The workflow `.github/workflows/pages.yml` builds and publishes `_site/`. All URLs are relative,
-so the site works under `https://<user>.github.io/<repo>/`.
+O workflow `.github/workflows/pages.yml` faz o build e publica `_site/`. Todas as URLs são
+relativas, então o site funciona em `https://<user>.github.io/<repo>/`.
 
-## Updating the in-browser compiler
+## Atualizando o compilador no navegador
 
-`scripts/build-teavm-javac.sh` rebuilds `vendor/teavm-javac/` from a pinned teavm-javac commit.
-It needs JDK 22+ (25 works). The prebuilt files on teavm.org are older and can't resolve
-`wait()`/`notify()`.
+`scripts/build-teavm-javac.sh` recompila `vendor/teavm-javac/` a partir de um commit fixo do
+teavm-javac. Requer JDK 22+ (o 25 funciona). Os arquivos pré-compilados do teavm.org são mais
+antigos e não conseguem resolver `wait()`/`notify()`.
 
-## Credits and licences
+## Créditos e licenças
 
-- TeaVM and teavm-javac by Alexey Andreev: Apache-2.0.
-- OpenJDK javac (inside `compiler.wasm`): GPLv2 with the Classpath Exception; jdk25u revision and
-  source links in `vendor/teavm-javac/SOURCE.md`, licence texts in `vendor/teavm-javac/openjdk/`.
-- CodeMirror: MIT, loaded from esm.sh.
-- Car icon: Font Awesome Free 6. Icons CC BY 4.0, font SIL OFL 1.1.
+- TeaVM e teavm-javac, de Alexey Andreev: Apache-2.0.
+- OpenJDK javac (dentro de `compiler.wasm`): GPLv2 com a Classpath Exception; revisão do jdk25u e
+  links para o código-fonte em `vendor/teavm-javac/SOURCE.md`, textos de licença em
+  `vendor/teavm-javac/openjdk/`.
+- CodeMirror: MIT, carregado do esm.sh.
+- Ícone do carro: Font Awesome Free 6. Ícones CC BY 4.0, fonte SIL OFL 1.1.
 
-The deployed site carries these licence texts under `licenses/`, linked from the page footer.
+O site publicado inclui esses textos de licença em `licenses/`, com link no rodapé da página.
